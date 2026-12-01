@@ -113,15 +113,15 @@ footer{text-align:center;color:#9aa69e;font-size:11px;margin-top:40px}
   <h3>📅 Scan expiry date</h3>
 <p class="muted">Take a clear photo of the expiry date on the package.</p>
 
-<input
-  type="file"
-  id="expiryPhoto"
-  accept="image/*"
-  capture="environment"
-  onchange="readExpiryDate(this.files[0])"
->
 
-<p id="expiryStatus" class="muted">No expiry date scanned yet.</p>
+<video id="expiryVideo" style="display:none;width:100%;max-width:400px;border-radius:12px;background:#111" autoplay playsinline></video>
+
+<div class="form-actions">
+  <button class="btn" id="captureExpiryBtn" type="button" style="display:none" onclick="captureExpiryDate()">📸 Capture expiry date</button>
+  <button class="btn danger" id="stopExpiryBtn" type="button" style="display:none" onclick="stopExpiryCamera()">Stop expiry camera</button>
+</div>
+
+<p id="expiryStatus" class="muted">Expiry camera will open after product scanning.</p>
 </div></div>
 
 <div class="section-head">
@@ -257,73 +257,140 @@ async function lookupProduct(code){
 
     $('foodQty').value = product.quantity || "";
     $('foodCategory').value = "Packaged";
+stopScanner();
+showAddMode('camera');
+$('scanStatus').textContent =
+  "Product found! Opening expiry scanner...";
 
-    showAddMode('manual');
-
-    alert("Product found! Please enter its expiry date.");
-
+setTimeout(() => {
+  startExpiryCamera();
+}, 3000);
   } catch(error) {
     $('scanStatus').textContent =
       "Could not connect. Check your internet connection.";
   }
 }
-async function readExpiryDate(file){
-  if(!file) return;
+let expiryStream = null;
+
+async function startExpiryCamera(){
+  try {
+    expiryStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } }
+    });
+
+    $('expiryVideo').srcObject = expiryStream;
+    $('expiryVideo').style.display = 'block';
+    $('captureExpiryBtn').style.display = 'inline-block';
+    $('stopExpiryBtn').style.display = 'inline-block';
+
+    $('expiryStatus').textContent =
+      "Point the camera at the EXP or BEST BEFORE date.";
+
+  } catch(error) {
+    $('expiryStatus').textContent =
+      "Camera could not open. Please enter the date manually.";
+  }
+}
+
+function stopExpiryCamera(){
+  if(expiryStream){
+    expiryStream.getTracks().forEach(track => track.stop());
+    expiryStream = null;
+  }
+
+  $('expiryVideo').srcObject = null;
+  $('expiryVideo').style.display = 'none';
+  $('captureExpiryBtn').style.display = 'none';
+  $('stopExpiryBtn').style.display = 'none';
+}
+
+
+function extractExpiryDate(text) {
+  const lines = text.split(/\n/);
+
+  for (const line of lines) {
+    // Only look at lines mentioning an expiry label.
+    if (!/EXP|EXD|BEST\s*BEFORE|USE\s*BY|USE\s*BEFORE/i.test(line)) {
+      continue;
+    }
+
+    const match = line.match(
+      /(\d{1,2}[\/.-]\d{4}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}[\/.-]\d{1,2})/
+    );
+
+    if (!match) continue;
+
+    const parts = match[1].split(/[\/.-]/);
+    let year, month, day = 1;
+
+    if (parts[0].length === 4) {
+      year = +parts[0];
+      month = +parts[1];
+    } else if (parts.length === 2) {
+      month = +parts[0];
+      year = +parts[1];
+    } else {
+      day = +parts[0];
+      month = +parts[1];
+      year = +parts[2];
+      if (year < 100) year += 2000;
+    }
+
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+      continue;
+    }
+
+    // For month/year labels, use the last day of that month.
+    if (parts.length === 2) {
+      day = new Date(year, month, 0).getDate();
+    }
+
+    return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+  }
+
+  return null;
+}
+
+async function captureExpiryDate() {
+  const video = $('expiryVideo');
+
+  if (!video.videoWidth) {
+    $('expiryStatus').textContent = "Camera is not ready yet.";
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+
+  canvas.getContext('2d').drawImage(
+    video, 0, 0, canvas.width, canvas.height
+  );
 
   $('expiryStatus').textContent = "Reading expiry date...";
 
   try {
-    const result = await Tesseract.recognize(file, 'eng');
-    const text = result.data.text;
+    const result = await Tesseract.recognize(canvas, 'eng');
+    const detected = extractExpiryDate(result.data.text);
 
-    $('expiryStatus').textContent = "Text found: " + text;
-
-    const match = text.match(
-      /(?:EXP|EXD|BEST BEFORE|BBE|USE BY|USE BEFORE)[^\d]*(\d{1,2}[\/.-]\d{4}|\d{4}[\/.-]\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/i
-    );
-
-    if(!match){
+    if (!detected) {
       $('expiryStatus').textContent =
-        "Couldn't recognize the date. Please enter it manually.";
+        "Couldn't detect an expiry date. Please enter it manually.";
       return;
     }
 
-    const dateText = match[1];
-    let parts = dateText.split(/[\/.-]/);
-    let year, month, day = 1;
+    $('foodExpiry').value = detected;
 
-    if(parts[0].length === 4){
-      year = Number(parts[0]);
-      month = Number(parts[1]);
-    } else if(parts.length === 2){
-      month = Number(parts[0]);
-      year = Number(parts[1]);
-    } else {
-      day = Number(parts[0]);
-      month = Number(parts[1]);
-      year = Number(parts[2]);
-      if(year < 100) year += 2000;
-    }
-
-    if(month < 1 || month > 12){
-      $('expiryStatus').textContent = "Date unclear. Enter it manually.";
-      return;
-    }
-
-    $('foodExpiry').value =
-      `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-
-    $('expiryStatus').textContent =
-      "Detected " + dateText + ". Please verify before saving.";
-
+    stopExpiryCamera();
     showAddMode('manual');
 
-  } catch(error) {
+    toast("Expiry date detected! Please verify it before saving.");
+
+  } catch (error) {
     $('expiryStatus').textContent =
-      "OCR failed. Please enter the date manually.";
+      "Couldn't read the date. Please enter it manually.";
   }
 }
-
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const daysLeft=date=>Math.ceil((new Date(date+'T23:59:59')-new Date())/86400000);
 const emojiFor=cat=>({Vegetables:'🥕',Fruits:'🍎',Dairy:'🥛',Grains:'🌾',Protein:'🥚',Packaged:'🥫',Other:'🍽️'}[cat]||'🍽️');
