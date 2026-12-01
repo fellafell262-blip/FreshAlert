@@ -1,0 +1,8 @@
+{
+  "name": "FreshAlert - Smart Food Companion",
+  "short_name": "FreshAlert",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f7f8f3",
+  "theme_color": "#176b4a"
+}

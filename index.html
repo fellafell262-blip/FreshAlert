@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#176b4a">
+<link rel="manifest" href="manifest.json">
+<title>FreshAlert — Smart Food Companion</title>
+<style>
+:root{--green:#176b4a;--green2:#23865d;--mint:#e8f5ed;--cream:#f7f8f3;--ink:#18352a;--muted:#718078;--line:#e3eae4;--orange:#c87927;--red:#c64b43;--white:#fff;--shadow:0 10px 30px rgba(22,65,45,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-columns:245px 1fr;min-height:100vh}
+.sidebar{background:#fff;border-right:1px solid var(--line);padding:26px 17px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:11px;padding:0 9px 28px}.brand-mark{width:42px;height:42px;border-radius:14px;background:var(--green);color:white;display:grid;place-items:center;font-size:22px}.brand strong{font-size:20px;letter-spacing:-.5px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:1px}
+.nav-label{font-size:10px;color:#9aa69e;font-weight:800;letter-spacing:1.4px;padding:12px 12px 8px}.nav{display:flex;flex-direction:column;gap:5px}.nav button{border:0;background:transparent;text-align:left;padding:12px;border-radius:11px;color:#65756b;font-weight:650;display:flex;gap:12px;align-items:center}.nav button:hover,.nav button.active{background:var(--mint);color:var(--green)}.nav .ico{width:20px;text-align:center;font-size:17px}
+.sidebar-note{position:absolute;bottom:22px;left:18px;right:18px;background:#f3f8f3;border-radius:14px;padding:14px;font-size:12px;color:#607267;line-height:1.5}
+main{padding:30px clamp(18px,4vw,52px) 60px;max-width:1400px;width:100%;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px;gap:15px}.eyebrow{color:var(--green2);font-size:11px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase}.topbar h1{font-size:29px;letter-spacing:-1px;margin:5px 0 0}.date-pill{background:#fff;border:1px solid var(--line);padding:10px 14px;border-radius:12px;color:var(--muted);font-size:13px}
+.page{display:none}.page.active{display:block}.hero{background:linear-gradient(115deg,#155f43,#23845a);color:white;border-radius:22px;padding:27px 30px;display:flex;align-items:center;justify-content:space-between;gap:20px;box-shadow:var(--shadow);margin-bottom:22px}.hero h2{font-size:25px;letter-spacing:-.6px;margin:6px 0}.hero p{color:#d8eee0;max-width:530px;font-size:14px;line-height:1.6;margin:0}.hero-art{font-size:65px;filter:drop-shadow(0 8px 10px #0d4938)}.hero .eyebrow{color:#b9e5c8}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:23px}.stat,.panel,.food-card,.recipe-card{background:#fff;border:1px solid var(--line);border-radius:17px;box-shadow:0 4px 15px rgba(22,65,45,.025)}.stat{padding:17px}.stat-top{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;font-weight:650}.stat-icon{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--mint);font-size:16px}.stat strong{display:block;font-size:27px;margin-top:12px;letter-spacing:-.7px}.stat small{color:var(--muted);font-size:11px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:25px 0 13px}.section-head h2{font-size:17px;margin:0}.section-head p{font-size:12px;color:var(--muted);margin:4px 0 0}
+.btn{border:0;border-radius:11px;background:var(--green);color:white;padding:11px 15px;font-weight:700;font-size:13px}.btn:hover{background:#10583c}.btn.secondary{background:var(--mint);color:var(--green)}.btn.outline{background:#fff;color:var(--green);border:1px solid var(--line)}.btn.danger{background:#fff0ee;color:var(--red)}.btn.small{padding:8px 11px;font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:15px}.panel{padding:19px}.panel h3{margin:0 0 7px;font-size:15px}.muted{color:var(--muted);font-size:12px;line-height:1.5}
+.quick-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.quick{border:1px solid var(--line);border-radius:15px;padding:16px;background:#fff;text-align:left}.quick:hover{border-color:#a9d4b8;transform:translateY(-1px)}.quick .qico{font-size:23px}.quick strong{display:block;margin:9px 0 3px;font-size:13px}.quick small{color:var(--muted);font-size:11px}
+.food-list{display:grid;gap:10px}.food-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:13px;background:#fff}.food-emoji{width:42px;height:42px;border-radius:12px;background:#f3f7f0;display:grid;place-items:center;font-size:22px}.food-info{flex:1;min-width:0}.food-info strong{font-size:13px}.food-info small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.tag{display:inline-block;padding:5px 8px;border-radius:99px;font-size:10px;font-weight:800;background:#edf5ee;color:var(--green)}.tag.warn{background:#fff3e4;color:#a9661d}.tag.bad{background:#ffedeb;color:#b43e37}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:12px;color:#58685e;font-weight:700}.field input,.field select,.search{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;outline:none;color:var(--ink)}.field input:focus,.field select:focus,.search:focus{border-color:#70b68c;box-shadow:0 0 0 3px #e6f4eb}.form-actions{display:flex;gap:9px;margin-top:14px;flex-wrap:wrap}.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed #ccd9cf;border-radius:14px;font-size:13px}
+.recipe-tabs{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}.recipe-tabs button{border:1px solid var(--line);background:#fff;color:var(--muted);padding:10px 14px;border-radius:11px;font-size:13px;font-weight:700}.recipe-tabs button.active{background:var(--green);color:white;border-color:var(--green)}
+.recipe-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.recipe-card{padding:17px}.recipe-card h3{margin:0 0 6px;font-size:16px}.recipe-card p{color:var(--muted);font-size:12px;line-height:1.5}.recipe-card .meta{font-size:11px;color:var(--green);font-weight:750;margin:9px 0}.recipe-detail{margin-top:14px;padding:18px;background:#f6faf6;border-radius:13px;line-height:1.6;font-size:13px}.recipe-detail h4{margin:12px 0 5px}.recipe-detail li{margin:4px 0}
+.checkrow{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid #eef1ed;font-size:13px}.checkrow input{accent-color:var(--green);width:17px;height:17px}.checkrow.done span{text-decoration:line-through;color:#99a49c}.grocery-category{margin:16px 0 5px;font-size:12px;color:var(--green);font-weight:800}
+.progress{height:8px;background:#edf1ed;border-radius:99px;overflow:hidden}.progress span{display:block;height:100%;background:#2b9a65;border-radius:99px}
+.notice{padding:12px 14px;background:#fff8eb;border:1px solid #f4e4c8;color:#85602c;border-radius:12px;font-size:12px;line-height:1.5;margin:12px 0}
+footer{text-align:center;color:#9aa69e;font-size:11px;margin-top:40px}
+.mobile-nav{display:none}
+@media(max-width:850px){.app{grid-template-columns:1fr}.sidebar{display:none}main{padding:20px 16px 85px}.mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:5;justify-content:space-around;padding:8px 3px calc(8px + env(safe-area-inset-bottom))}.mobile-nav button{border:0;background:none;color:var(--muted);font-size:10px;display:flex;flex-direction:column;gap:3px;align-items:center}.mobile-nav button.active{color:var(--green);font-weight:800}.mobile-nav span{font-size:18px}.stats{grid-template-columns:repeat(2,1fr)}.hero{padding:22px}.hero-art{font-size:45px}.quick-actions{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.topbar h1{font-size:24px}.date-pill{font-size:11px;padding:8px}.grid2,.recipe-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.hero-art{display:none}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">🌿</div><div><strong>FreshAlert</strong><small>Smart Food Companion</small></div></div>
+  <div class="nav-label">WORKSPACE</div>
+  <nav class="nav" id="sideNav">
+    <button class="active" data-page="dashboard"><span class="ico">⌂</span> Dashboard</button>
+    <button data-page="inventory"><span class="ico">🥫</span> My Inventory</button>
+    <button data-page="recipes"><span class="ico">🍳</span> Recipes</button>
+    <button data-page="nutrition"><span class="ico">📊</span> Nutrition Tracker</button>
+    <button data-page="grocery"><span class="ico">🛒</span> Grocery List</button>
+    <button data-page="impact"><span class="ico">♻️</span> Food Impact</button>
+  </nav>
+  <div class="sidebar-note">🌱 <b>Small steps matter.</b><br>Use what you have, waste less, and make every meal count.</div>
+</aside>
+<main>
+  <header class="topbar"><div><div class="eyebrow">YOUR FOOD, BETTER MANAGED</div><h1 id="pageTitle">Good food starts here.</h1></div><div class="date-pill" id="today"></div></header>
+
+  <section class="page active" id="page-dashboard">
+    <div class="hero"><div><div class="eyebrow">WELCOME TO FRESHALERT</div><h2>Save food. Eat smart. 🌿</h2><p>Keep track of what you have, notice food that needs using soon, discover recipes and plan your next grocery trip.</p><button class="btn" style="margin-top:16px;background:white;color:var(--green)" onclick="showPage('inventory')">Explore my inventory →</button></div><div class="hero-art">🥑</div></div>
+    <div class="stats">
+      <div class="stat"><div class="stat-top"><span>Food items</span><span class="stat-icon">🥫</span></div><strong id="statItems">0</strong><small>In your inventory</small></div>
+      <div class="stat"><div class="stat-top"><span>Use soon</span><span class="stat-icon">⏰</span></div><strong id="statSoon">0</strong><small>Expiring in 3 days</small></div>
+      <div class="stat"><div class="stat-top"><span>Grocery items</span><span class="stat-icon">🛒</span></div><strong id="statGrocery">0</strong><small>Still to buy</small></div>
+      <div class="stat"><div class="stat-top"><span>Food logged today</span><span class="stat-icon">🍽️</span></div><strong id="statMeals">0</strong><small>Nutrition entries</small></div>
+    </div>
+    <div class="section-head"><div><h2>Quick actions</h2><p>Jump into the things you use most.</p></div></div>
+    <div class="quick-actions">
+      <button class="quick" onclick="showPage('inventory')"><span class="qico">➕</span><strong>Add food</strong><small>Track an item and its expiry date</small></button>
+      <button class="quick" onclick="showPage('recipes')"><span class="qico">👩‍🍳</span><strong>Find a recipe</strong><small>Use your ingredients or search any dish</small></button>
+      <button class="quick" onclick="showPage('grocery')"><span class="qico">🛍️</span><strong>Plan groceries</strong><small>Build your shopping checklist</small></button>
+    </div>
+    <div class="section-head"><div><h2>Needs your attention</h2><p>Items approaching their best-before date.</p></div><button class="btn secondary small" onclick="showPage('inventory')">View inventory</button></div>
+    <div class="food-list" id="attentionList"><div class="empty">Your inventory is empty. Add a food item to get started.</div></div>
+  </section>
+
+  <section class="page" id="page-inventory">
+    <div class="section-head"><div><h2>My food inventory</h2><p>Keep your pantry up to date.</p></div><button class="btn" onclick="document.getElementById('foodName').focus()">＋ Add food</button></div>
+    <div class="panel" style="margin-bottom:16px">
+      <h3>Add a food item</h3><p class="muted">Enter the item and its date. FreshAlert will calculate how soon it needs using.</p>
+      <form id="foodForm">
+        <div class="form-grid">
+          <div class="field"><label for="foodName">Food name *</label><input id="foodName" placeholder="e.g. Milk" required></div>
+          <div class="field"><label for="foodQty">Quantity</label><input id="foodQty" placeholder="e.g. 1 litre"></div>
+          <div class="field"><label for="foodExpiry">Expiry / best-before date *</label><input id="foodExpiry" type="date" required></div>
+          <div class="field"><label for="foodCategory">Category</label><select id="foodCategory"><option>Other</option><option>Vegetables</option><option>Fruits</option><option>Dairy</option><option>Grains</option><option>Protein</option><option>Packaged</option></select></div>
+          <div class="field"><label for="foodCalories">Calories (optional, per serving)</label><input id="foodCalories" type="number" min="0" placeholder="e.g. 120"></div>
+          <div class="field"><label for="foodProtein">Protein in grams (optional)</label><input id="foodProtein" type="number" min="0" step=".1" placeholder="e.g. 8"></div>
+        </div>
+        <div class="form-actions"><button class="btn" type="submit">Save to inventory</button><button class="btn outline" type="reset">Clear form</button></div>
+      </form>
+    </div>
+    <input class="search" id="inventorySearch" placeholder="Search your food..." style="max-width:360px;margin-bottom:13px">
+    <div class="food-list" id="inventoryList"><div class="empty">No food items yet. Add your first item above.</div></div>
+    <div class="notice">Date reminder: the date you enter is stored on this device. Always check the package label and use your judgement—an app cannot confirm whether food is safe to eat.</div>
+  </section>
+
+  <section class="page" id="page-recipes">
+    <div class="hero"><div><div class="eyebrow">YOUR PERSONAL KITCHEN ASSISTANT</div><h2>What shall we cook today?</h2><p>Choose between recipes based on your inventory or search for any dish you want to make.</p></div><div class="hero-art">🍲</div></div>
+    <div class="recipe-tabs"><button class="active" id="tabInstant" onclick="setRecipeMode('instant')">✨ Instant Recipes</button><button id="tabIndependent" onclick="setRecipeMode('independent')">🍽️ Make Any Recipe</button></div>
+    <div id="instantMode"><div class="panel" style="margin-bottom:14px"><h3>Recipes from your inventory</h3><p class="muted">Suggestions are matched against the food names in your inventory. Items nearing their date are given priority.</p><button class="btn" onclick="renderInstantRecipes()">Generate recipes →</button></div><div class="recipe-grid" id="instantResults"></div></div>
+    <div id="independentMode" style="display:none"><div class="panel"><h3>Search for any dish</h3><p class="muted">Try Butter Chicken, Aloo Matar, Vegetable Pulao or Pasta.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="search" id="recipeSearch" style="flex:1;min-width:180px" placeholder="Enter a dish name..."><button class="btn" onclick="searchRecipe()">Find recipe</button></div><div id="independentResults" style="margin-top:15px"></div></div></div>
+    <div id="recipeDetail"></div>
+  </section>
+
+  <section class="page" id="page-nutrition">
+    <div class="section-head"><div><h2>Nutrition tracker</h2><p>Record food and view estimated totals for today.</p></div></div>
+    <div class="stats" style="grid-template-columns:repeat(2,1fr)">
+      <div class="stat"><div class="stat-top"><span>Calories logged</span><span class="stat-icon">🔥</span></div><strong id="totalCalories">0</strong><small>kcal recorded today</small></div>
+      <div class="stat"><div class="stat-top"><span>Protein logged</span><span class="stat-icon">🥜</span></div><strong id="totalProtein">0 g</strong><small>Recorded today</small></div>
+    </div>
+    <div class="panel" style="margin-bottom:15px"><h3>Add a food log</h3><p class="muted">Use nutrition values from the food label or a trusted food database.</p>
+      <form id="nutritionForm"><div class="form-grid">
+        <div class="field"><label>Food / meal name</label><input id="mealName" required placeholder="e.g. Dal and rice"></div>
+        <div class="field"><label>Calories (kcal)</label><input id="mealCalories" type="number" min="0" required placeholder="e.g. 350"></div>
+        <div class="field"><label>Protein (g)</label><input id="mealProtein" type="number" min="0" step=".1" required placeholder="e.g. 12"></div>
+        <div class="field"><label>Serving note</label><input id="mealServing" placeholder="e.g. 1 bowl"></div>
+      </div><div class="form-actions"><button class="btn">Add nutrition entry</button></div></form>
+    </div>
+    <div class="section-head"><h2>Today's entries</h2></div><div class="food-list" id="nutritionList"></div>
+    <div class="notice">Nutrition numbers are estimates entered by you. They are for general food awareness, not medical advice or personal diet targets.</div>
+  </section>
+
+  <section class="page" id="page-grocery">
+    <div class="section-head"><div><h2>Smart grocery planner</h2><p>Make a list before shopping so you don't forget essentials.</p></div></div>
+    <div class="panel" style="margin-bottom:15px">
+      <h3>Add an item to your list</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><input class="search" id="groceryInput" style="flex:1;min-width:160px" placeholder="e.g. Apples, rice, soap..."><button class="btn" onclick="addGrocery()">＋ Add item</button></div>
+      <div class="form-actions"><button class="btn secondary small" onclick="suggestStaples()">＋ Suggest basic groceries</button><button class="btn outline small" onclick="suggestLowStock()">Suggest from inventory</button></div>
+    </div>
+    <div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3>Your shopping checklist</h3><span class="tag" id="groceryProgress">0 bought</span></div><div class="progress" style="margin:12px 0"><span id="groceryBar" style="width:0%"></span></div><div id="groceryList"></div><div class="form-actions"><button class="btn outline small" onclick="clearBought()">Remove bought items</button><button class="btn danger small" onclick="clearGrocery()">Clear list</button></div></div>
+  </section>
+
+  <section class="page" id="page-impact">
+    <div class="hero"><div><div class="eyebrow">SMALL ACTIONS, BIGGER IMPACT</div><h2>Make food go further. 🌍</h2><p>FreshAlert helps you notice what you have and plan how to use it. Your impact figures are based on the actions you record.</p></div><div class="hero-art">♻️</div></div>
+    <div class="stats">
+      <div class="stat"><div class="stat-top"><span>Items in inventory</span><span class="stat-icon">🥬</span></div><strong id="impactItems">0</strong><small>Currently tracked</small></div>
+      <div class="stat"><div class="stat-top"><span>Recipes viewed</span><span class="stat-icon">🍲</span></div><strong id="impactRecipes">0</strong><small>In this session</small></div>
+      <div class="stat"><div class="stat-top"><span>Grocery checklist</span><span class="stat-icon">🛒</span></div><strong id="impactBought">0</strong><small>Items checked off</small></div>
+      <div class="stat"><div class="stat-top"><span>Meals logged</span><span class="stat-icon">🍽️</span></div><strong id="impactMeals">0</strong><small>Nutrition entries today</small></div>
+    </div>
+    <div class="panel"><h3>How FreshAlert helps</h3><p class="muted">✓ Keep track of food you already own.<br>✓ Notice dates that need attention.<br>✓ Find recipes that use available ingredients.<br>✓ Plan shopping around what is missing.<br>✓ Record food choices and learn about nutrition.</p><div class="notice">This demo does not measure actual food waste prevented. For an exhibition, explain that impact tracking can become more accurate when users record food they successfully use instead of discarding.</div></div>
+  </section>
+  <footer>FreshAlert · Student innovation project · Your demo data stays in this browser</footer>
+</main>
+</div>
+<nav class="mobile-nav" id="mobileNav">
+  <button class="active" data-page="dashboard"><span>⌂</span>Home</button><button data-page="inventory"><span>🥫</span>Food</button><button data-page="recipes"><span>🍳</span>Recipes</button><button data-page="nutrition"><span>📊</span>Nutrition</button><button data-page="grocery"><span>🛒</span>Groceries</button>
+</nav>
+<script>
+const KEY='freshalert_demo_v1';
+const todayISO=()=>new Date().toISOString().slice(0,10);
+let data={foods:[],groceries:[],meals:[]},recipeViews=0;
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved)data={...data,...saved}}catch(e){}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
+const $=id=>document.getElementById(id);
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const daysLeft=date=>Math.ceil((new Date(date+'T23:59:59')-new Date())/86400000);
+const emojiFor=cat=>({Vegetables:'🥕',Fruits:'🍎',Dairy:'🥛',Grains:'🌾',Protein:'🥚',Packaged:'🥫',Other:'🍽️'}[cat]||'🍽️');
+function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('page-'+name).classList.add('active');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const titles={dashboard:'Good food starts here.',inventory:'My food inventory',recipes:'Discover something delicious',nutrition:'Nutrition tracker',grocery:'Smart grocery planner',impact:'Your food impact'};$('pageTitle').textContent=titles[name];if(name==='recipes')renderInstantRecipes();renderAll();window.scrollTo({top:0,behavior:'smooth'})}
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+$('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+$('foodExpiry').min=todayISO();
+$('foodForm').addEventListener('submit',e=>{e.preventDefault();const item={id:Date.now(),name:$('foodName').value.trim(),qty:$('foodQty').value.trim(),expiry:$('foodExpiry').value,category:$('foodCategory').value,cal:+$('foodCalories').value||0,protein:+$('foodProtein').value||0};if(!item.name||!item.expiry)return;data.foods.push(item);save();e.target.reset();$('foodExpiry').min=todayISO();renderAll();toast('Food added to your inventory')});
+function deleteFood(id){data.foods=data.foods.filter(f=>f.id!==id);save();renderAll()}
+function foodRow(f){const d=daysLeft(f.expiry),status=d<0?['Date passed','bad']:d<=3?[d===0?'Date is today':d+' day(s) left','warn']:[d+' days left',''];return `<div class="food-row"><div class="food-emoji">${emojiFor(f.category)}</div><div class="food-info"><strong>${safe(f.name)}</strong><small>${safe(f.qty||'Quantity not set')} · ${safe(f.category)} · Date: ${safe(f.expiry)}</small></div><span class="tag ${status[1]}">${status[0]}</span><button class="btn danger small" onclick="deleteFood(${f.id})" aria-label="Delete ${safe(f.name)}">Delete</button></div>`}
+function renderInventory(){const q=($('inventorySearch')?.value||'').toLowerCase();const list=data.foods.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>a.expiry.localeCompare(b.expiry));$('inventoryList').innerHTML=list.length?list.map(foodRow).join(''):'<div class="empty">No matching food items. Add food using the form above.</div>'}
+$('inventorySearch').addEventListener('input',renderInventory);
+function renderAttention(){const items=[...data.foods].sort((a,b)=>a.expiry.localeCompare(b.expiry)).filter(f=>daysLeft(f.expiry)<=3);$('attentionList').innerHTML=items.length?items.slice(0,5).map(foodRow).join(''):'<div class="empty">Nothing urgent right now. Add food to your inventory to see reminders here.</div>'}
+function setRecipeMode(mode){$('instantMode').style.display=mode==='instant'?'block':'none';$('independentMode').style.display=mode==='independent'?'block':'none';$('tabInstant').classList.toggle('active',mode==='instant');$('tabIndependent').classList.toggle('active',mode==='independent');$('recipeDetail').innerHTML='';if(mode==='instant')renderInstantRecipes()}
+const recipes=[
+{name:'Aloo Matar',aliases:['potato','peas','tomato','onion'],ingredients:['2 potatoes, cubed','1 cup peas','1 tomato, chopped','1 onion, chopped','½ tsp turmeric','1 tsp cumin and coriander powder','Salt and oil'],steps:['Wash and prepare the vegetables.','Heat a little oil in a pan and cook the onion until soft.','Add tomato and spices; cook until the tomato softens.','Add potato, peas and a little water. Cover and cook until the potatoes are tender.','Check that everything is cooked through, then serve.'],time:'30 min',kind:'Vegetarian'},
+{name:'Tomato Potato Sabzi',aliases:['potato','tomato','onion'],ingredients:['2 potatoes','2 tomatoes','1 onion','½ tsp turmeric','Cumin, salt and oil'],steps:['Chop the vegetables.','Cook cumin and onion in a little oil.','Add tomatoes and spices.','Add potatoes and a splash of water; cover and cook until tender.'],time:'25 min',kind:'Vegetarian'},
+{name:'Vegetable Pulao',aliases:['rice','carrot','peas','onion'],ingredients:['1 cup rice','½ cup peas','1 carrot','1 onion','Whole spices, salt and oil'],steps:['Rinse the rice.','Cook onion and spices in a little oil.','Add chopped vegetables and rice.','Add suitable water, cover and cook until rice is tender.'],time:'30 min',kind:'Vegetarian'},
+{name:'Butter Chicken',aliases:['chicken','tomato','butter','cream','yogurt'],ingredients:['500 g chicken','½ cup plain yogurt','1 cup tomato puree','2 tbsp butter','¼ cup cream','Ginger-garlic paste','Garam masala, chilli, turmeric and salt'],steps:['Mix chicken with yogurt, ginger-garlic paste and spices. Refrigerate while preparing the gravy.','Cook chicken thoroughly in a pan; check the thickest pieces reach a safe internal temperature of 74°C.','In another pan, melt butter and cook tomato puree with spices until thickened.','Add the cooked chicken and simmer gently.','Stir in cream and serve hot.'],time:'45–55 min',kind:'Non-vegetarian'},
+{name:'Vegetable Pasta',aliases:['pasta','tomato','onion','cheese'],ingredients:['200 g pasta','2 tomatoes','1 onion','1 capsicum','Cheese (optional)','Salt, herbs and oil'],steps:['Boil pasta according to its packet directions and drain.','Cook chopped onion and vegetables in a pan.','Add tomatoes and herbs; simmer into a sauce.','Mix in pasta and top with cheese if desired.'],time:'25 min',kind:'Vegetarian'},
+{name:'Vegetable Fried Rice',aliases:['rice','carrot','peas','onion','capsicum'],ingredients:['2 cups cooked rice','1 carrot','½ cup peas','1 onion','1 capsicum','Soy sauce (optional)'],steps:['Prepare vegetables by chopping them small.','Stir-fry vegetables in a hot pan until tender-crisp.','Add cooked rice and mix well.','Season lightly and heat until piping hot.'],time:'20 min',kind:'Vegetarian'},
+{name:'Paneer Butter Masala',aliases:['paneer','tomato','butter','cream','onion'],ingredients:['200 g paneer','3 tomatoes','1 onion','1 tbsp butter','¼ cup cream','Ginger, garlic and spices'],steps:['Prepare a tomato and onion gravy by cooking them with ginger, garlic and spices.','Blend the cooked gravy carefully until smooth, if desired.','Return to the pan and add butter and paneer cubes.','Simmer gently until paneer is hot throughout.','Stir in cream and serve.'],time:'30 min',kind:'Vegetarian'},
+{name:'Dal Tadka',aliases:['lentils','dal','onion','tomato'],ingredients:['1 cup lentils','1 onion','1 tomato','Garlic','Cumin, turmeric and salt'],steps:['Rinse lentils and cook with water and turmeric until soft.','Heat a little oil or ghee in a small pan.','Add cumin, garlic, onion and tomato; cook until soft.','Pour the tempering into the cooked lentils and simmer briefly.'],time:'35 min',kind:'Vegetarian'}
+];
+function renderInstantRecipes(){const inv=data.foods.map(f=>f.name.toLowerCase());const scored=recipes.map(r=>{const hits=r.aliases.filter(a=>inv.some(n=>n.includes(a)||a.includes(n)));const urgent=data.foods.some(f=>daysLeft(f.expiry)<=3&&r.aliases.some(a=>f.name.toLowerCase().includes(a)));return {...r,hits,urgent,score:hits.length}}).filter(r=>r.score>0).sort((a,b)=>(b.urgent-a.urgent)||(b.score-a.score));$('instantResults').innerHTML=scored.length?scored.map(r=>recipeCard(r,`Matches ${r.score} ingredient(s)${r.urgent?' · uses food needing attention':''}`)).join(''):'<div class="empty" style="grid-column:1/-1">Add foods such as potato, tomato, peas, rice or paneer to your inventory to receive recipe suggestions.</div>'}
+function recipeCard(r,desc){return `<article class="recipe-card"><div style="font-size:25px">🍲</div><h3>${safe(r.name)}</h3><p>${safe(desc||r.kind)}</p><div class="meta">⏱ ${r.time} · ${r.kind}</div><button class="btn secondary small" onclick="openRecipe('${r.name.replace(/'/g,"\\'")}')">View recipe →</button></article>`}
+function searchRecipe(){const q=$('recipeSearch').value.trim().toLowerCase();if(!q)return;const found=recipes.find(r=>r.name.toLowerCase().includes(q)||q.includes(r.name.toLowerCase()));if(found){$('independentResults').innerHTML=recipeCard(found,'Recipe found in the demo collection');}else{$('independentResults').innerHTML='<div class="empty">This demo recipe collection does not include that dish yet. Try Butter Chicken, Aloo Matar, Paneer Butter Masala, Vegetable Pulao, Pasta, Fried Rice or Dal Tadka.</div>'}}
+function openRecipe(name){const r=recipes.find(x=>x.name===name);if(!r)return;recipeViews++;const available=data.foods.map(f=>f.name.toLowerCase());const matched=r.aliases.filter(a=>available.some(n=>n.includes(a)));const missing=r.aliases.filter(a=>!available.some(n=>n.includes(a)));$('recipeDetail').innerHTML=`<div class="recipe-detail"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3 style="margin:0">${safe(r.name)}</h3><button class="btn outline small" onclick="$('recipeDetail').innerHTML=''">Close</button></div><p class="muted">⏱ ${r.time} · ${r.kind}</p><h4>Ingredients</h4><ul>${r.ingredients.map(i=>`<li>${safe(i)}</li>`).join('')}</ul><h4>Inventory check</h4><p>${matched.length?'You may already have: '+matched.map(safe).join(', '):'No listed main ingredients matched your inventory.'}${missing.length?'<br>May need to buy: '+missing.map(safe).join(', '):''}</p><h4>Cooking instructions</h4><ol>${r.steps.map(s=>`<li>${safe(s)}</li>`).join('')}</ol><p class="muted">Nutrition depends on exact ingredients and serving size. Use package labels or a trusted nutrition source for accurate values.</p></div>`;$('recipeDetail').scrollIntoView({behavior:'smooth',block:'nearest'});renderAll()}
+$('recipeSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchRecipe()});
+$('nutritionForm').addEventListener('submit',e=>{e.preventDefault();data.meals.push({id:Date.now(),date:todayISO(),name:$('mealName').value.trim(),cal:+$('mealCalories').value,protein:+$('mealProtein').value,serving:$('mealServing').value.trim()});save();e.target.reset();renderAll();toast('Nutrition entry added')});
+function renderNutrition(){const meals=data.meals.filter(m=>m.date===todayISO());$('totalCalories').textContent=meals.reduce((s,m)=>s+m.cal,0).toLocaleString();$('totalProtein').textContent=meals.reduce((s,m)=>s+m.protein,0).toFixed(1)+' g';$('nutritionList').innerHTML=meals.length?meals.map(m=>`<div class="food-row"><div class="food-emoji">🍽️</div><div class="food-info"><strong>${safe(m.name)}</strong><small>${safe(m.serving||'Serving not specified')}</small></div><span class="tag">${m.cal} kcal</span><span class="tag">${m.protein} g protein</span><button class="btn danger small" onclick="deleteMeal(${m.id})">×</button></div>`).join(''):'<div class="empty">No food logged today. Add your first entry above.</div>'}
+function deleteMeal(id){data.meals=data.meals.filter(m=>m.id!==id);save();renderAll()}
+function addGrocery(){const name=$('groceryInput').value.trim();if(!name)return;if(data.groceries.some(g=>g.name.toLowerCase()===name.toLowerCase())){toast('That item is already on your list');return}data.groceries.push({id:Date.now(),name,done:false,category:'Other'});$('groceryInput').value='';save();renderAll()}
+$('groceryInput').addEventListener('keydown',e=>{if(e.key==='Enter')addGrocery()});
+function suggestStaples(){const staples=['Rice','Wheat flour','Pulses','Cooking oil','Salt','Sugar','Milk','Onions','Potatoes','Tomatoes','Seasonal fruit','Seasonal vegetables'];let added=0;staples.forEach(name=>{if(!data.groceries.some(g=>g.name.toLowerCase()===name.toLowerCase())){data.groceries.push({id:Date.now()+Math.random(),name,done:false,category:'Essentials'});added++}});save();renderAll();toast(added+' grocery suggestions added')}
+function suggestLowStock(){const names=['Rice','Milk','Cooking oil','Wheat flour','Pulses'];let added=0;names.forEach(name=>{const inStock=data.foods.some(f=>f.name.toLowerCase().includes(name.toLowerCase()));if(!inStock&&!data.groceries.some(g=>g.name.toLowerCase()===name.toLowerCase())){data.groceries.push({id:Date.now()+Math.random(),name,done:false,category:'Suggested'});added++}});save();renderAll();toast(added+' suggestions based on missing inventory items')}
+function toggleGrocery(id){const g=data.groceries.find(x=>x.id===id);if(g)g.done=!g.done;save();renderAll()}
+function deleteGrocery(id){data.groceries=data.groceries.filter(g=>g.id!==id);save();renderAll()}
+function clearBought(){data.groceries=data.groceries.filter(g=>!g.done);save();renderAll()}
+function clearGrocery(){if(confirm('Clear the entire grocery list?')){data.groceries=[];save();renderAll()}}
+function renderGrocery(){const done=data.groceries.filter(g=>g.done).length,total=data.groceries.length;$('groceryProgress').textContent=done+' of '+total+' bought';$('groceryBar').style.width=(total?done/total*100:0)+'%';$('groceryList').innerHTML=total?data.groceries.map(g=>`<div class="checkrow ${g.done?'done':''}"><input type="checkbox" ${g.done?'checked':''} onchange="toggleGrocery(${g.id})"><span style="flex:1">${safe(g.name)}</span><button class="btn danger small" onclick="deleteGrocery(${g.id})">×</button></div>`).join(''):'<div class="empty">Your shopping list is empty. Add items or try the basic grocery suggestions.</div>'}
+function renderAll(){renderInventory();renderAttention();renderNutrition();renderGrocery();$('statItems').textContent=data.foods.length;$('statSoon').textContent=data.foods.filter(f=>daysLeft(f.expiry)>=0&&daysLeft(f.expiry)<=3).length;$('statGrocery').textContent=data.groceries.filter(g=>!g.done).length;$('statMeals').textContent=data.meals.filter(m=>m.date===todayISO()).length;$('impactItems').textContent=data.foods.length;$('impactRecipes').textContent=recipeViews;$('impactBought').textContent=data.groceries.filter(g=>g.done).length;$('impactMeals').textContent=data.meals.filter(m=>m.date===todayISO()).length}
+let toastTimer;function toast(msg){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#18352a;color:white;padding:12px 18px;border-radius:12px;font-size:13px;z-index:20;box-shadow:0 8px 25px #0002';document.body.appendChild(el)}el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',2300)}
+renderAll();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js");
+}
+</script>
+</body>
+</html>
