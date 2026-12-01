@@ -72,24 +72,45 @@ footer{text-align:center;color:#9aa69e;font-size:11px;margin-top:40px}
 
   <section class="page" id="page-inventory">
     <div class="section-head"><div><h2>My food inventory</h2><p>Keep your pantry up to date.</p></div><button class="btn" onclick="document.getElementById('foodName').focus()">＋ Add food</button></div>
-    <div class="panel" style="margin-bottom:16px">
-      <h3>Add a food item</h3><p class="muted">Enter the item and its date. FreshAlert will calculate how soon it needs using.</p>
-      <form id="foodForm">
-        <div class="form-grid">
-          <div class="field"><label for="foodName">Food name *</label><input id="foodName" placeholder="e.g. Milk" required></div>
-          <div class="field"><label for="foodQty">Quantity</label><input id="foodQty" placeholder="e.g. 1 litre"></div>
-          <div class="field"><label for="foodExpiry">Expiry / best-before date *</label><input id="foodExpiry" type="date" required></div>
-          <div class="field"><label for="foodCategory">Category</label><select id="foodCategory"><option>Other</option><option>Vegetables</option><option>Fruits</option><option>Dairy</option><option>Grains</option><option>Protein</option><option>Packaged</option></select></div>
-          <div class="field"><label for="foodCalories">Calories (optional, per serving)</label><input id="foodCalories" type="number" min="0" placeholder="e.g. 120"></div>
-          <div class="field"><label for="foodProtein">Protein in grams (optional)</label><input id="foodProtein" type="number" min="0" step=".1" placeholder="e.g. 8"></div>
-        </div>
-        <div class="form-actions"><button class="btn" type="submit">Save to inventory</button><button class="btn outline" type="reset">Clear form</button></div>
-      </form>
-    </div>
-    <input class="search" id="inventorySearch" placeholder="Search your food..." style="max-width:360px;margin-bottom:13px">
-    <div class="food-list" id="inventoryList"><div class="empty">No food items yet. Add your first item above.</div></div>
-    <div class="notice">Date reminder: the date you enter is stored on this device. Always check the package label and use your judgement—an app cannot confirm whether food is safe to eat.</div>
-  </section>
+<div class="panel" style="margin-bottom:16px">
+  <h3>Add a food item</h3>
+  <p class="muted">Choose how you'd like to add your food.</p>
+
+  <div class="form-actions">
+    <button class="btn" type="button" onclick="showAddMode('manual')">✍️ Manually</button>
+    <button class="btn secondary" type="button" onclick="showAddMode('camera')">📷 Through Camera</button>
+  </div>
+
+  <div id="manualMode" style="margin-top:18px">
+    <form id="foodForm">
+      <div class="form-grid">
+        <div class="field"><label for="foodName">Food name *</label><input id="foodName" placeholder="e.g. Milk" required></div>
+        <div class="field"><label for="foodQty">Quantity</label><input id="foodQty" placeholder="e.g. 1 litre"></div>
+        <div class="field"><label for="foodExpiry">Expiry / best-before date *</label><input id="foodExpiry" type="date" required></div>
+        <div class="field"><label for="foodCategory">Category</label><select id="foodCategory"><option>Other</option><option>Vegetables</option><option>Fruits</option><option>Dairy</option><option>Grains</option><option>Protein</option><option>Packaged</option></select></div>
+        <div class="field"><label for="foodCalories">Calories (optional, per serving)</label><input id="foodCalories" type="number" min="0" placeholder="e.g. 120"></div>
+        <div class="field"><label for="foodProtein">Protein in grams (optional)</label><input id="foodProtein" type="number" min="0" step=".1" placeholder="e.g. 8"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn" type="submit">Save to inventory</button>
+        <button class="btn outline" type="reset">Clear form</button>
+      </div>
+    </form>
+  </div>
+
+<div id="cameraMode" style="display:none;margin-top:18px">
+  <h3>📷 Scan a food barcode</h3>
+  <p class="muted">Allow camera access and point it at a product barcode.</p>
+
+  <video id="barcodeVideo" style="width:100%;max-width:400px;border-radius:12px;background:#111" autoplay playsinline></video>
+
+  <div class="form-actions">
+    <button class="btn" type="button" onclick="startScanner()">Start camera</button>
+    <button class="btn danger" type="button" onclick="stopScanner()">Stop camera</button>
+  </div>
+
+  <p id="scanStatus" class="muted">Camera is not running.</p>
+</div></div>  </section>
 
   <section class="page" id="page-recipes">
     <div class="hero"><div><div class="eyebrow">YOUR PERSONAL KITCHEN ASSISTANT</div><h2>What shall we cook today?</h2><p>Choose between recipes based on your inventory or search for any dish you want to make.</p></div><div class="hero-art">🍲</div></div>
@@ -149,6 +170,41 @@ let data={foods:[],groceries:[],meals:[]},recipeViews=0;
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved)data={...data,...saved}}catch(e){}
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 const $=id=>document.getElementById(id);
+function showAddMode(mode){
+  $('manualMode').style.display = mode==='manual'?'block':'none';
+  $('cameraMode').style.display = mode==='camera'?'block':'none';
+}
+let barcodeReader = null;
+
+function startScanner(){
+  if(!window.ZXing){
+    $('scanStatus').textContent = "Scanner library not loaded. Check internet.";
+    return;
+  }
+
+  barcodeReader = new ZXing.BrowserMultiFormatReader();
+
+  barcodeReader.decodeFromVideoDevice(
+    undefined,
+    'barcodeVideo',
+    (result, error) => {
+      if(result){
+        $('scanStatus').textContent =
+          "Barcode detected: " + result.getText();
+      }
+    }
+  );
+}
+
+function stopScanner(){
+  if(barcodeReader){
+    barcodeReader.reset();
+    barcodeReader = null;
+  }
+
+  $('barcodeVideo').srcObject = null;
+  $('scanStatus').textContent = "Camera is not running.";
+}
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const daysLeft=date=>Math.ceil((new Date(date+'T23:59:59')-new Date())/86400000);
 const emojiFor=cat=>({Vegetables:'🥕',Fruits:'🍎',Dairy:'🥛',Grains:'🌾',Protein:'🥚',Packaged:'🥫',Other:'🍽️'}[cat]||'🍽️');
@@ -199,5 +255,6 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js");
 }
 </script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 </body>
 </html>
