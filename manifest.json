@@ -1,21 +1,26 @@
 {
-  "name": "FreshAlert - Smart Food Companion",
+  "id": "./",
+  "name": "FreshAlert — Smart Food Companion",
   "short_name": "FreshAlert",
-  "start_url": "./index.html",
+  "description": "Manage food inventory, recipes, nutrition and grocery lists.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f7f8f3",
   "theme_color": "#176b4a",
+  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "./freshalert-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "./freshalert-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
