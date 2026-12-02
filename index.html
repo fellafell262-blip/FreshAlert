@@ -249,7 +249,7 @@ footer{color:#688575}
   <section class="page" id="page-recipes">
     <div class="hero"><div><div class="eyebrow">YOUR PERSONAL KITCHEN ASSISTANT</div><h2>What shall we cook today?</h2><p>Choose between recipes based on your inventory or search for any dish you want to make.</p></div><div class="hero-art">🍲</div></div>
     <div class="recipe-tabs"><button class="active" id="tabInstant" onclick="setRecipeMode('instant')">✨ Instant Recipes</button><button id="tabIndependent" onclick="setRecipeMode('independent')">🍽️ Make Any Recipe</button></div>
-    <div id="instantMode"><div class="panel" style="margin-bottom:14px"><h3>Recipes from your inventory</h3><p class="muted">Suggestions are matched against the food names in your inventory. Items nearing their date are given priority.</p><button class="btn" onclick="renderInstantRecipes()">Generate recipes →</button></div><div class="recipe-grid" id="instantResults"></div></div>
+    <div id="instantMode"><div class="panel" style="margin-bottom:14px"><h3>Recipes from your inventory</h3><p class="muted">Suggestions are matched against the food names in your inventory. Items nearing their date are given priority.</p><button class="btn" onclick="renderInstantRecipes()">✨ Find recipes with AI →</button></div><div class="recipe-grid" id="instantResults"></div></div>
     <div id="independentMode" style="display:none"><div class="panel"><h3>Search for any dish</h3><p class="muted">Try Butter Chicken, Aloo Matar, Vegetable Pulao or Pasta.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="search" id="recipeSearch" style="flex:1;min-width:180px" placeholder="Enter a dish name..."><button class="btn" onclick="searchRecipe()">Find recipe</button></div><div id="independentResults" style="margin-top:15px"></div>
       <div class="ai-panel"><h3>✨ AI Recipe Generator</h3><p class="muted">Generate a complete recipe for any dish, or use the ingredients already in your inventory.</p><div class="ai-row"><input class="search" id="aiRecipeQuery" placeholder="Dish name (or leave blank for inventory ideas)"><button class="btn" id="aiRecipeBtn" onclick="generateAIRecipe()">Generate recipe</button></div><div class="form-actions"><button class="btn secondary small" onclick="generateAIRecipe(true)">Use my inventory</button></div><div id="aiRecipeResult" aria-live="polite"></div></div></div></div>
     <div id="recipeDetail"></div>
@@ -503,7 +503,7 @@ async function captureExpiryDate() {
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const daysLeft=date=>Math.ceil((new Date(date+'T23:59:59')-new Date())/86400000);
 const emojiFor=cat=>({Vegetables:'🥕',Fruits:'🍎',Dairy:'🥛',Grains:'🌾',Protein:'🥚',Packaged:'🥫',Other:'🍽️'}[cat]||'🍽️');
-function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('page-'+name).classList.add('active');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const titles={dashboard:'Good food starts here.',inventory:'My food inventory',recipes:'Discover something delicious',nutrition:'Nutrition tracker',grocery:'Smart grocery planner',impact:'Your food impact'};$('pageTitle').textContent=titles[name];if(name==='recipes')renderInstantRecipes();renderAll();window.scrollTo({top:0,behavior:'smooth'})}
+function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('page-'+name).classList.add('active');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const titles={dashboard:'Good food starts here.',inventory:'My food inventory',recipes:'Discover something delicious',nutrition:'Nutrition tracker',grocery:'Smart grocery planner',impact:'Your food impact'};$('pageTitle').textContent=titles[name];renderAll();window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
 $('foodExpiry').min=todayISO();
@@ -513,7 +513,7 @@ function foodRow(f){const d=daysLeft(f.expiry),status=d<0?['Date passed','bad']:
 function renderInventory(){const q=($('inventorySearch')?.value||'').toLowerCase();const list=data.foods.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>a.expiry.localeCompare(b.expiry));$('inventoryList').innerHTML=list.length?list.map(foodRow).join(''):'<div class="empty">No matching food items. Add food using the form above.</div>'}
 $('inventorySearch').addEventListener('input',renderInventory);
 function renderAttention(){const items=[...data.foods].sort((a,b)=>a.expiry.localeCompare(b.expiry)).filter(f=>daysLeft(f.expiry)<=3);$('attentionList').innerHTML=items.length?items.slice(0,5).map(foodRow).join(''):'<div class="empty">Nothing urgent right now. Add food to your inventory to see reminders here.</div>'}
-function setRecipeMode(mode){$('instantMode').style.display=mode==='instant'?'block':'none';$('independentMode').style.display=mode==='independent'?'block':'none';$('tabInstant').classList.toggle('active',mode==='instant');$('tabIndependent').classList.toggle('active',mode==='independent');$('recipeDetail').innerHTML='';if(mode==='instant')renderInstantRecipes()}
+function setRecipeMode(mode){$('instantMode').style.display=mode==='instant'?'block':'none';$('independentMode').style.display=mode==='independent'?'block':'none';$('tabInstant').classList.toggle('active',mode==='instant');$('tabIndependent').classList.toggle('active',mode==='independent');$('recipeDetail').innerHTML='';}
 const recipes=[
 {name:'Aloo Matar',aliases:['potato','peas','tomato','onion'],ingredients:['2 potatoes, cubed','1 cup peas','1 tomato, chopped','1 onion, chopped','½ tsp turmeric','1 tsp cumin and coriander powder','Salt and oil'],steps:['Wash and prepare the vegetables.','Heat a little oil in a pan and cook the onion until soft.','Add tomato and spices; cook until the tomato softens.','Add potato, peas and a little water. Cover and cook until the potatoes are tender.','Check that everything is cooked through, then serve.'],time:'30 min',kind:'Vegetarian'},
 {name:'Tomato Potato Sabzi',aliases:['potato','tomato','onion'],ingredients:['2 potatoes','2 tomatoes','1 onion','½ tsp turmeric','Cumin, salt and oil'],steps:['Chop the vegetables.','Cook cumin and onion in a little oil.','Add tomatoes and spices.','Add potatoes and a splash of water; cover and cook until tender.'],time:'25 min',kind:'Vegetarian'},
@@ -524,8 +524,33 @@ const recipes=[
 {name:'Paneer Butter Masala',aliases:['paneer','tomato','butter','cream','onion'],ingredients:['200 g paneer','3 tomatoes','1 onion','1 tbsp butter','¼ cup cream','Ginger, garlic and spices'],steps:['Prepare a tomato and onion gravy by cooking them with ginger, garlic and spices.','Blend the cooked gravy carefully until smooth, if desired.','Return to the pan and add butter and paneer cubes.','Simmer gently until paneer is hot throughout.','Stir in cream and serve.'],time:'30 min',kind:'Vegetarian'},
 {name:'Dal Tadka',aliases:['lentils','dal','onion','tomato'],ingredients:['1 cup lentils','1 onion','1 tomato','Garlic','Cumin, turmeric and salt'],steps:['Rinse lentils and cook with water and turmeric until soft.','Heat a little oil or ghee in a small pan.','Add cumin, garlic, onion and tomato; cook until soft.','Pour the tempering into the cooked lentils and simmer briefly.'],time:'35 min',kind:'Vegetarian'}
 ];
-function renderInstantRecipes(){const inv=data.foods.map(f=>f.name.toLowerCase());const scored=recipes.map(r=>{const hits=r.aliases.filter(a=>inv.some(n=>n.includes(a)||a.includes(n)));const urgent=data.foods.some(f=>daysLeft(f.expiry)<=3&&r.aliases.some(a=>f.name.toLowerCase().includes(a)));return {...r,hits,urgent,score:hits.length}}).filter(r=>r.score>0).sort((a,b)=>(b.urgent-a.urgent)||(b.score-a.score));$('instantResults').innerHTML=scored.length?scored.map(r=>recipeCard(r,`Matches ${r.score} ingredient(s)${r.urgent?' · uses food needing attention':''}`)).join(''):'<div class="empty" style="grid-column:1/-1">Add foods such as potato, tomato, peas, rice or paneer to your inventory to receive recipe suggestions.</div>'}
-function recipeCard(r,desc){return `<article class="recipe-card"><div style="font-size:25px">🍲</div><h3>${safe(r.name)}</h3><p>${safe(desc||r.kind)}</p><div class="meta">⏱ ${r.time} · ${r.kind}</div><button class="btn secondary small" onclick="openRecipe('${r.name.replace(/'/g,"\\'")}')">View recipe →</button></article>`}
+async function renderInstantRecipes(){
+  const box = $('instantResults');
+
+  if(!data.foods.length){
+    box.innerHTML = '<div class="empty">Add ingredients to your inventory first!</div>';
+    return;
+  }
+
+  box.innerHTML = '<div class="empty">🤖 AI is checking your inventory and finding recipes...</div>';
+
+  try {
+    const result = await callFreshAlertAI('recipe', {
+      dish: '',
+      inventory: data.foods.map(f => ({
+        name: f.name,
+        quantity: f.qty,
+        expiry: f.expiry
+      })),
+      preferInventory: true
+    });
+
+    box.innerHTML = renderAIRecipe(result);
+
+  } catch(error) {
+    box.innerHTML = `<div class="notice">${safe(error.message)}</div>`;
+  }
+}function recipeCard(r,desc){return `<article class="recipe-card"><div style="font-size:25px">🍲</div><h3>${safe(r.name)}</h3><p>${safe(desc||r.kind)}</p><div class="meta">⏱ ${r.time} · ${r.kind}</div><button class="btn secondary small" onclick="openRecipe('${r.name.replace(/'/g,"\\'")}')">View recipe →</button></article>`}
 function searchRecipe(){const raw=$('recipeSearch').value.trim();const q=raw.toLowerCase();if(!q)return;const found=recipes.find(r=>r.name.toLowerCase().includes(q)||q.includes(r.name.toLowerCase()));if(found){$('independentResults').innerHTML=recipeCard(found,'Instant offline recipe');}else{$('aiRecipeQuery').value=raw;$('independentResults').innerHTML='<div class="notice">No offline recipe for this dish. Asking the AI recipe generator…</div>';$('aiRecipeResult').innerHTML='';generateAIRecipe(false)}}
 function openRecipe(name){const r=recipes.find(x=>x.name===name);if(!r)return;recipeViews++;const available=data.foods.map(f=>f.name.toLowerCase());const matched=r.aliases.filter(a=>available.some(n=>n.includes(a)));const missing=r.aliases.filter(a=>!available.some(n=>n.includes(a)));$('recipeDetail').innerHTML=`<div class="recipe-detail"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3 style="margin:0">${safe(r.name)}</h3><button class="btn outline small" onclick="$('recipeDetail').innerHTML=''">Close</button></div><p class="muted">⏱ ${r.time} · ${r.kind}</p><h4>Ingredients</h4><ul>${r.ingredients.map(i=>`<li>${safe(i)}</li>`).join('')}</ul><h4>Inventory check</h4><p>${matched.length?'You may already have: '+matched.map(safe).join(', '):'No listed main ingredients matched your inventory.'}${missing.length?'<br>May need to buy: '+missing.map(safe).join(', '):''}</p><h4>Cooking instructions</h4><ol>${r.steps.map(s=>`<li>${safe(s)}</li>`).join('')}</ol><p class="muted">Nutrition depends on exact ingredients and serving size. Use package labels or a trusted nutrition source for accurate values.</p></div>`;$('recipeDetail').scrollIntoView({behavior:'smooth',block:'nearest'});renderAll()}
 $('recipeSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchRecipe()});
