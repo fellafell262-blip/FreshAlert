@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#176b4a">
 <link rel="manifest" href="manifest.json">
 <title>FreshAlert — Smart Food Companion</title>
+<!-- Updated FreshAlert HTML: scanner and expiry-date selection fixes -->
 <style>
 :root{--green:#176b4a;--green2:#23865d;--mint:#e8f5ed;--cream:#f7f8f3;--ink:#18352a;--muted:#718078;--line:#e3eae4;--orange:#c87927;--red:#c64b43;--white:#fff;--shadow:0 10px 30px rgba(22,65,45,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
@@ -46,7 +47,6 @@ footer{text-align:center;color:#9aa69e;font-size:11px;margin-top:40px}
 .scan-frame video{display:block;width:100%;min-height:170px;max-height:300px;object-fit:cover;background:#050907}
 .scan-frame:after{content:'';position:absolute;left:8%;right:8%;top:50%;height:2px;background:#62ff9a;box-shadow:0 0 12px #62ff9a;opacity:.9;pointer-events:none}
 .scan-hint{color:#a8ffbf;font-size:11px;text-align:center}
-.fake-warning{background:#fff0ef;border:1px solid #efb2ad;color:#982e28;border-radius:13px;padding:13px;font-size:13px;line-height:1.5}
 .nutri-preview{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.nutri-preview div{background:white;border:1px solid var(--line);border-radius:11px;padding:10px;text-align:center}.nutri-preview strong{display:block;font-size:18px}.nutri-preview small{color:var(--muted);font-size:10px}
 @media(max-width:560px){.nutri-preview{grid-template-columns:repeat(2,1fr)}.ai-panel{padding:14px}}
   /* FRESHALERT — DARK MODE PRO */
@@ -204,10 +204,7 @@ footer{color:#688575}
  <div class="form-actions">
   <button class="btn" type="button" onclick="startScanner()">Start camera</button>
   <button class="btn danger" type="button" onclick="stopScanner()">Stop camera</button>
-  <button class="btn secondary" type="button"
-    onclick="stopScanner(); document.getElementById('foodForm').scrollIntoView({behavior:'smooth'}); document.getElementById('foodName').focus();">
-    ＋ Add Item
-  </button>
+  <button class="btn secondary" type="button" onclick="addItemFromCamera()">＋ Add Item</button>
 </div>
 
   <p id="scanStatus" class="muted">Camera is not running.</p>
@@ -312,6 +309,14 @@ const $=id=>document.getElementById(id);
 function showAddMode(mode){
   $('manualMode').style.display = mode==='manual'?'block':'none';
   $('cameraMode').style.display = mode==='camera'?'block':'none';
+}
+
+function addItemFromCamera(){
+  stopScanner();
+  stopExpiryCamera();
+  showAddMode('manual');
+  $('foodForm').scrollIntoView({behavior:'smooth', block:'center'});
+  $('foodName').focus({preventScroll:true});
 }
 let barcodeReader = null;
 
@@ -541,52 +546,75 @@ async function generateAIRecipe(useInventory=false){const query=useInventory?'':
 async function scanDish(){const box=$('dishResult'),btn=$('dishScanBtn');try{const payload=await fileToImagePayload($('dishImage').files[0]);box.innerHTML='<div class="empty">Analyzing dish…</div>';btn.disabled=true;const response=await callFreshAlertAI('dish',payload);
 const r=response.nutrition || response;const name=safe(r.foodName||r.name||'Dish estimate'),cal=Math.max(0,Number(r.calories)||0),protein=Math.max(0,Number(r.protein)||0),carbs=Math.max(0,Number(r.carbs)||0),fat=Math.max(0,Number(r.fat)||0),serving=safe(r.serving||'1 estimated serving');window._freshDish={name:r.foodName||r.name||'Dish',cal,protein,carbs,fat,serving};box.innerHTML=`<div class="ai-result"><h3>${name}</h3><p class="muted">Estimated serving: ${serving}</p><div class="nutri-preview"><div><strong>${cal}</strong><small>kcal</small></div><div><strong>${protein}g</strong><small>Protein</small></div><div><strong>${carbs}g</strong><small>Carbs</small></div><div><strong>${fat}g</strong><small>Fat</small></div></div><p class="muted">This is an AI estimate from a photo, not a measurement. Portion size, recipe and cooking oil can change the values.</p><button class="btn" onclick="eatScannedDish()">🍽️ EAT — Add to today's log</button></div>`}catch(e){box.innerHTML=`<div class="notice">${safe(e.message)}</div>`}finally{btn.disabled=false}}
 function eatScannedDish(){const d=window._freshDish;if(!d)return;data.meals.push({id:Date.now(),date:todayISO(),name:d.name,cal:d.cal,protein:d.protein,carbs:d.carbs,fat:d.fat,serving:d.serving});save();renderAll();$('dishResult').innerHTML='<div class="ai-result">Added to today’s nutrition log ✓</div>';window._freshDish=null}
-// More tolerant barcode reader: TRY_HARDER, camera selection, manual entry fallback.
+// Multi-format barcode scanner with TRY_HARDER and a manual-entry fallback.
+let barcodeDetected = false;
 
-
-function startScanner(){
+async function startScanner(){
   if(!window.ZXing){
-    $('scanStatus').textContent = "Scanner library not loaded. Check internet.";
+    $('scanStatus').textContent = 'Scanner library did not load. Check your internet connection or enter the barcode manually.';
     return;
   }
 
-  barcodeReader = new ZXing.BrowserMultiFormatReader();
+  stopScanner();
+  barcodeDetected = false;
 
-  barcodeReader.decodeFromVideoDevice(
-    undefined,
-    'barcodeVideo',
-    (result, error) => {
-      if(result){
-        barcodeReader.reset();
-        $('scanStatus').textContent =
-          "Barcode detected: " + result.getText();
+  const hints = new Map();
+  if (ZXing.DecodeHintType && ZXing.DecodeHintType.TRY_HARDER) {
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  }
 
-        lookupProduct(result.getText());
+  const reader = new ZXing.BrowserMultiFormatReader(hints, 250);
+  barcodeReader = reader;
+  $('scanStatus').textContent = 'Starting camera...';
+
+  try {
+    const startResult = reader.decodeFromVideoDevice(
+      undefined,
+      'barcodeVideo',
+      (result, error) => {
+        if (!result || barcodeDetected) return;
+
+        barcodeDetected = true;
+        const code = result.getText();
+        $('scanStatus').textContent = 'Barcode detected: ' + code;
+        stopScanner();
+        lookupProduct(code);
       }
+    );
+
+    if (startResult && typeof startResult.catch === 'function') {
+      startResult.catch(error => {
+        if (barcodeReader !== reader) return;
+        stopScanner();
+        $('scanStatus').textContent = 'Camera could not start. Check camera permission, then retry or enter the barcode manually.';
+      });
     }
-  );
+
+    $('scanStatus').textContent = 'Scanner is active. Keep the full barcode inside the frame.';
+  } catch (error) {
+    stopScanner();
+    $('scanStatus').textContent = 'Camera could not start. Check camera permission, then retry or enter the barcode manually.';
+  }
 }
 
+function stopScanner(){
+  const reader = barcodeReader;
+  barcodeReader = null;
 
-function stopScanner() {
   try {
-    if (barcodeReader) {
-      barcodeReader.reset();
-      barcodeReader = null;
-    }
-  } catch (e) {}
+    if (reader) reader.reset();
+  } catch (error) {}
 
   const video = $('barcodeVideo');
-
   if (video) {
     if (video.srcObject) {
       video.srcObject.getTracks().forEach(track => track.stop());
       video.srcObject = null;
     }
-
     video.pause();
   }
 }
+
 async function lookupProduct(code){if(!/^\d{8,14}$/.test(String(code||''))){$('scanStatus').textContent='Enter a valid barcode number (8–14 digits).';return} $('scanStatus').textContent='Looking up product…';try{const response=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);const result=await response.json();if(result.status!==1||!result.product){$('scanStatus').textContent='No catalogue match found. Enter product details manually; this does not mean it is fake.';return}const p=result.product;$('foodName').value=p.product_name||p.product_name_en||'';$('foodQty').value=p.quantity||'';$('foodCategory').value='Packaged';$('scanStatus').textContent='Catalogue match found. Verify the label yourself; barcode data does not authenticate the product.';showAddMode('camera');toast('Product details filled. Scan expiry or switch to manual entry to save.')}catch(e){$('scanStatus').textContent='Could not connect to Open Food Facts. Enter details manually.'}}
 // Expiry OCR: image preprocessing + multiple labelled candidates. Never auto-save a guessed date.
 function expiryCandidates(text) {
@@ -745,49 +773,53 @@ async function captureExpiryDate(){const video=$('expiryVideo');if(!video.videoW
 
 
 function selectExpiryCandidate(i) {
-  const c = window._expiryCandidates?.[i];
-  if (!c) return;
+  const candidate = window._expiryCandidates?.[i];
+  if (!candidate) return;
 
-  if (c.label === 'Manufacturing / Packed') {
+  if (candidate.label === 'Manufacturing / Packed') {
     toast('This is a manufacturing/packed date, not expiry.');
     return;
   }
 
-  if (c.label === 'Unlabelled date — verify') {
-    if (!confirm('Have you verified this date on the package?')) return;
+  if (candidate.label === 'Unlabelled date — verify') {
+    if (!confirm('Have you checked that this is the expiry / best-before date on the package?')) return;
   }
 
-  const raw = String(c.date).trim();
-  console.log('AI detected date:', raw);
-
-  let day, month, year;
+  const raw = String(candidate.date || '').trim();
+  let year, month, day;
   let match;
 
-  // YYYY-MM-DD
-  match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-
+  // ISO: YYYY-MM-DD or YYYY/MM/DD
+  match = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   if (match) {
     year = Number(match[1]);
     month = Number(match[2]);
     day = Number(match[3]);
   } else {
-    // DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY
-    match = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-
+    // Day-first: DD/MM/YYYY, DD-MM-YYYY or DD.MM.YYYY
+    match = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
     if (match) {
       day = Number(match[1]);
       month = Number(match[2]);
       year = Number(match[3]);
+      if (year < 100) year += 2000;
+    } else {
+      // Month/year: MM/YYYY. Use the final day of that month.
+      match = raw.match(/^(\d{1,2})[\/.-](\d{4})$/);
+      if (match) {
+        month = Number(match[1]);
+        year = Number(match[2]);
+        day = new Date(year, month, 0).getDate();
+      }
     }
   }
 
-  if (!day || !month || !year) {
-    toast('Date format not recognised: ' + raw);
+  if (!year || !month || !day) {
+    toast('Date format not recognised: ' + raw + '. Please enter it manually.');
     return;
   }
 
   const check = new Date(Date.UTC(year, month - 1, day));
-
   if (
     check.getUTCFullYear() !== year ||
     check.getUTCMonth() !== month - 1 ||
@@ -797,9 +829,7 @@ function selectExpiryCandidate(i) {
     return;
   }
 
-  const formatted =
-    `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-
+  const formatted = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const input = $('foodExpiry');
 
   if (!input) {
@@ -811,9 +841,14 @@ function selectExpiryCandidate(i) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
 
-  toast('Expiry date filled successfully!');
+  // Reveal the form so the user can see the selected date before saving.
+  stopScanner();
+  stopExpiryCamera();
+  showAddMode('manual');
+  $('foodForm').scrollIntoView({behavior:'smooth', block:'center'});
+  input.focus({preventScroll:true});
+  toast('Expiry date filled. Verify it, then save the item.');
 }
-
 
 // Add an image upload fallback for expiry labels.
 (function addExpiryUpload(){const target=$('expiryStatus');if(!target||$('expiryPhoto'))return;const wrap=document.createElement('div');wrap.className='upload-box';wrap.style.marginTop='10px';wrap.innerHTML='<label style="font-size:12px;font-weight:700">Or upload a close-up photo of the printed date</label><input id="expiryPhoto" type="file" accept="image/*" capture="environment"><button class="btn secondary small" type="button" style="margin-top:8px" onclick="readExpiryFile(document.getElementById(\'expiryPhoto\').files[0])">Read expiry label</button><div class="muted">AI/OCR may misread faded or damaged text. Always confirm manually.</div>';target.after(wrap)})();
