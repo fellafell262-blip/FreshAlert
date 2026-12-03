@@ -565,7 +565,7 @@ async function startScanner() {
     let detected = false;
 
     await barcodeReader.decodeFromVideoDevice(
-      { facingMode: "environment" },
+      undefined,
       'barcodeVideo',
       (result, error) => {
         if (result && !detected) {
