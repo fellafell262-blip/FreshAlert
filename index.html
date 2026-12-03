@@ -540,8 +540,77 @@ const r=response.nutrition || response;const name=safe(r.foodName||r.name||'Dish
 function eatScannedDish(){const d=window._freshDish;if(!d)return;data.meals.push({id:Date.now(),date:todayISO(),name:d.name,cal:d.cal,protein:d.protein,carbs:d.carbs,fat:d.fat,serving:d.serving});save();renderAll();$('dishResult').innerHTML='<div class="ai-result">Added to today’s nutrition log ✓</div>';window._freshDish=null}
 async function analyzeBrandImage(){const box=$('brandResult');try{const payload=await fileToImagePayload($('brandImage').files[0]);box.innerHTML='<div class="empty">Checking label details…</div>';const r=await callFreshAlertAI('brand',{...payload,productName:$('foodName')?.value||'',barcode:$('manualBarcode')?.value||''});const suspicious=String(r.status||'').toLowerCase()==='suspicious';box.innerHTML=`<div class="${suspicious?'fake-warning':'ai-result'}"><b>${safe(r.status||'Needs manual review')}</b><p>${safe(r.explanation||'The image could not establish authenticity.')}</p><p class="muted">${safe(r.advice||'Check the manufacturer details and buy from a trusted seller.')}</p><b>Important:</b> ${safe(r.limitations||'A photo or barcode cannot prove a product is genuine. Confirm with the brand or manufacturer.')}</div>`}catch(e){box.innerHTML=`<div class="notice">${safe(e.message)}</div>`}}
 // More tolerant barcode reader: TRY_HARDER, camera selection, manual entry fallback.
-async function startScanner(){if(!window.ZXing){$('scanStatus').textContent='Scanner library did not load. Use manual barcode entry.';return}try{stopScanner();const hints=new Map();if(ZXing.DecodeHintType)hints.set(ZXing.DecodeHintType.TRY_HARDER,true);if(ZXing.DecodeHintType?.POSSIBLE_FORMATS&&ZXing.BarcodeFormat)hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128,ZXing.BarcodeFormat.CODE_39]);barcodeReader=new ZXing.BrowserMultiFormatReader(hints,250);$('scanStatus').textContent='Starting camera…';await barcodeReader.decodeFromVideoDevice(undefined,'barcodeVideo',(result,err)=>{if(result){const code=result.getText();$('scanStatus').textContent='Barcode detected: '+code;stopScanner();lookupProduct(code)}});$('scanStatus').textContent='Scanner is active. Try changing angle or distance.'}catch(e){$('scanStatus').textContent='Camera could not start. Check browser permission or enter the barcode manually.'}}
-function stopScanner(){try{if(barcodeReader){barcodeReader.reset();barcodeReader=null}}catch(e){}const v=$('barcodeVideo');if(v&&v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}}
+
+async function startScanner() {
+  if (!window.ZXing) {
+    $('scanStatus').textContent =
+      'Scanner library did not load. Use manual barcode entry.';
+    return;
+  }
+
+  try {
+    stopScanner();
+
+    const hints = new Map();
+
+    if (ZXing.DecodeHintType) {
+      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    }
+
+    // Allow all barcode formats supported by ZXing.
+    barcodeReader = new ZXing.BrowserMultiFormatReader(hints, 350);
+
+    $('scanStatus').textContent = 'Starting camera...';
+
+    let detected = false;
+
+    await barcodeReader.decodeFromVideoDevice(
+      { facingMode: "environment" },
+      'barcodeVideo',
+      (result, error) => {
+        if (result && !detected) {
+          detected = true;
+
+          const code = result.getText();
+
+          $('scanStatus').textContent = 'Barcode detected: ' + code;
+
+          stopScanner();
+          lookupProduct(code);
+        }
+      }
+    );
+
+    $('scanStatus').textContent =
+      'Scanner is active. Keep the barcode inside the camera frame.';
+
+  } catch (e) {
+    stopScanner();
+
+    $('scanStatus').textContent =
+      'Camera could not start. Check camera permission or enter the barcode manually.';
+  }
+}
+
+function stopScanner() {
+  try {
+    if (barcodeReader) {
+      barcodeReader.reset();
+      barcodeReader = null;
+    }
+  } catch (e) {}
+
+  const video = $('barcodeVideo');
+
+  if (video) {
+    if (video.srcObject) {
+      video.srcObject.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+    }
+
+    video.pause();
+  }
+}
 async function lookupProduct(code){if(!/^\d{8,14}$/.test(String(code||''))){$('scanStatus').textContent='Enter a valid barcode number (8–14 digits).';return} $('scanStatus').textContent='Looking up product…';try{const response=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);const result=await response.json();if(result.status!==1||!result.product){$('scanStatus').textContent='No catalogue match found. Enter product details manually; this does not mean it is fake.';return}const p=result.product;$('foodName').value=p.product_name||p.product_name_en||'';$('foodQty').value=p.quantity||'';$('foodCategory').value='Packaged';$('scanStatus').textContent='Catalogue match found. Verify the label yourself; barcode data does not authenticate the product.';showAddMode('camera');toast('Product details filled. Scan expiry or switch to manual entry to save.')}catch(e){$('scanStatus').textContent='Could not connect to Open Food Facts. Enter details manually.'}}
 // Expiry OCR: image preprocessing + multiple labelled candidates. Never auto-save a guessed date.
 function expiryCandidates(text) {
