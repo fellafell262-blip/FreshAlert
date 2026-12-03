@@ -541,56 +541,30 @@ function eatScannedDish(){const d=window._freshDish;if(!d)return;data.meals.push
 async function analyzeBrandImage(){const box=$('brandResult');try{const payload=await fileToImagePayload($('brandImage').files[0]);box.innerHTML='<div class="empty">Checking label details…</div>';const r=await callFreshAlertAI('brand',{...payload,productName:$('foodName')?.value||'',barcode:$('manualBarcode')?.value||''});const suspicious=String(r.status||'').toLowerCase()==='suspicious';box.innerHTML=`<div class="${suspicious?'fake-warning':'ai-result'}"><b>${safe(r.status||'Needs manual review')}</b><p>${safe(r.explanation||'The image could not establish authenticity.')}</p><p class="muted">${safe(r.advice||'Check the manufacturer details and buy from a trusted seller.')}</p><b>Important:</b> ${safe(r.limitations||'A photo or barcode cannot prove a product is genuine. Confirm with the brand or manufacturer.')}</div>`}catch(e){box.innerHTML=`<div class="notice">${safe(e.message)}</div>`}}
 // More tolerant barcode reader: TRY_HARDER, camera selection, manual entry fallback.
 
-async function startScanner() {
-  if (!window.ZXing) {
-    $('scanStatus').textContent =
-      'Scanner library did not load. Use manual barcode entry.';
+
+function startScanner(){
+  if(!window.ZXing){
+    $('scanStatus').textContent = "Scanner library not loaded. Check internet.";
     return;
   }
 
-  try {
-    stopScanner();
+  barcodeReader = new ZXing.BrowserMultiFormatReader();
 
-    const hints = new Map();
+  barcodeReader.decodeFromVideoDevice(
+    undefined,
+    'barcodeVideo',
+    (result, error) => {
+      if(result){
+        barcodeReader.reset();
+        $('scanStatus').textContent =
+          "Barcode detected: " + result.getText();
 
-    if (ZXing.DecodeHintType) {
-      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-    }
-
-    // Allow all barcode formats supported by ZXing.
-    barcodeReader = new ZXing.BrowserMultiFormatReader(hints, 350);
-
-    $('scanStatus').textContent = 'Starting camera...';
-
-    let detected = false;
-
-    await barcodeReader.decodeFromVideoDevice(
-      undefined,
-      'barcodeVideo',
-      (result, error) => {
-        if (result && !detected) {
-          detected = true;
-
-          const code = result.getText();
-
-          $('scanStatus').textContent = 'Barcode detected: ' + code;
-
-          stopScanner();
-          lookupProduct(code);
-        }
+        lookupProduct(result.getText());
       }
-    );
-
-    $('scanStatus').textContent =
-      'Scanner is active. Keep the barcode inside the camera frame.';
-
-  } catch (e) {
-    stopScanner();
-
-    $('scanStatus').textContent =
-      'Camera could not start. Check camera permission or enter the barcode manually.';
-  }
+    }
+  );
 }
+
 
 function stopScanner() {
   try {
