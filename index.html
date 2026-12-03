@@ -593,12 +593,109 @@ function expiryCandidates(text) {
 
   return found;
 }
-async function readExpiryFile(file){const status=$('expiryStatus');try{if(!file)throw new Error('Choose a package photo first.');status.textContent='Improving image and reading printed text…';const img=await createImageBitmap(file);const canvas=document.createElement('canvas');const scale=Math.min(2,1800/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);const image=ctx.getImageData(0,0,canvas.width,canvas.height);for(let i=0;i<image.data.length;i+=4){const v=(image.data[i]*.299+image.data[i+1]*.587+image.data[i+2]*.114);const c=Math.max(0,Math.min(255,(v-115)*1.55+128));image.data[i]=image.data[i+1]=image.data[i+2]=c}ctx.putImageData(image,0,0);const ocr=await Tesseract.recognize(canvas,'eng');const candidates=expiryCandidates(ocr.data.text);window._expiryCandidates=candidates;const exp=candidates.find(x=>x.label==='Expiry / Best before');
-if(exp){
-  status.textContent='Possible expiry date found. Select it below and verify it on the package before saving.';
-}else{
-  status.textContent='No clearly labelled expiry date found. Select a date candidate only after checking the package, or enter it manually.';
-}let out=$('expiryCandidates');if(!out){out=document.createElement('div');out.id='expiryCandidates';status.after(out)}out.innerHTML=candidates.length?'<div class="ai-result"><b>Detected date candidates</b>'+candidates.map((x,i)=>`<div class="checkrow"><span style="flex:1">${safe(x.label)} · ${safe(x.date)}</span><button class="btn secondary small" onclick="selectExpiryCandidate(${i})">Use this</button></div>`).join('')+'</div>':'<div class="notice">No reliable date candidate. Please enter the printed expiry date manually.</div>'}catch(e){status.textContent=e.message||'Could not read this image. Enter date manually.'}}
+
+async function readExpiryFile(file) {
+  const status = $('expiryStatus');
+
+  try {
+    if (!file) throw new Error('Choose a package photo first.');
+
+    status.textContent = 'AI is examining the package label...';
+
+    const img = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1.5, 1600 / Math.max(img.width, img.height));
+
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise(resolve =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.85)
+    );
+
+    if (!blob) throw new Error('Could not process this image.');
+
+    const imageBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read image.'));
+      reader.readAsDataURL(blob);
+    });
+
+    const result = await callFreshAlertAI('expiry', {
+      imageBase64,
+      mimeType: 'image/jpeg'
+    });
+
+    const candidates = [];
+    const addCandidate = (date, type, reason) => {
+      if (!date || date === 'null') return;
+
+      const label =
+        type === 'manufacturing' ? 'Manufacturing / Packed' :
+        type === 'expiry' ? 'Expiry / Best before' :
+        'Unlabelled date — verify';
+
+      if (!candidates.some(x => x.date === String(date))) {
+        candidates.push({
+          date: String(date),
+          label,
+          reason: reason || ''
+        });
+      }
+    };
+
+    (result.candidates || []).forEach(c => {
+      addCandidate(c.date, c.type, c.reason);
+    });
+
+    addCandidate(result.manufacturingDate, 'manufacturing');
+    addCandidate(result.expiryDate, 'expiry');
+
+    window._expiryCandidates = candidates;
+
+    let out = $('expiryCandidates');
+    if (!out) {
+      out = document.createElement('div');
+      out.id = 'expiryCandidates';
+      status.after(out);
+    }
+
+    const confidence = result.confidence || 'unknown';
+    const notes = result.notes || '';
+
+    status.textContent =
+      `${result.productName ? result.productName + ' — ' : ''}` +
+      `AI scan complete. Confidence: ${confidence}. Please verify the dates.`;
+
+    out.innerHTML = `
+      <div class="ai-result">
+        <b>AI detected date candidates</b>
+        ${candidates.length
+          ? candidates.map((x, i) => `
+            <div class="checkrow">
+              <span style="flex:1">
+                ${safe(x.label)} · ${safe(x.date)}
+                ${x.reason ? `<small>${safe(x.reason)}</small>` : ''}
+              </span>
+              <button class="btn secondary small"
+                onclick="selectExpiryCandidate(${i})">Use this</button>
+            </div>
+          `).join('')
+          : '<div class="notice">No reliable date found. Please enter the expiry date manually.</div>'
+        }
+        ${notes ? `<p class="muted">${safe(notes)}</p>` : ''}
+      </div>
+    `;
+
+  } catch (e) {
+    status.textContent =
+      'AI scan failed: ' + (e.message || 'Please try another photo or enter the date manually.');
+  }
+}
 async function captureExpiryDate(){const video=$('expiryVideo');if(!video.videoWidth){$('expiryStatus').textContent='Camera is not ready yet.';return}const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);canvas.toBlob(async blob=>{if(!blob){$('expiryStatus').textContent='Could not capture image. Try uploading a photo.';return}await readExpiryFile(new File([blob],'expiry-label.jpg',{type:'image/jpeg'}))},'image/jpeg',.92)}
 function selectExpiryCandidate(i) {
   const c = window._expiryCandidates?.[i];
