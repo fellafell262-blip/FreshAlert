@@ -743,6 +743,7 @@ async function readExpiryFile(file) {
 }
 async function captureExpiryDate(){const video=$('expiryVideo');if(!video.videoWidth){$('expiryStatus').textContent='Camera is not ready yet.';return}const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);canvas.toBlob(async blob=>{if(!blob){$('expiryStatus').textContent='Could not capture image. Try uploading a photo.';return}await readExpiryFile(new File([blob],'expiry-label.jpg',{type:'image/jpeg'}))},'image/jpeg',.92)}
 
+
 function selectExpiryCandidate(i) {
   const c = window._expiryCandidates?.[i];
   if (!c) return;
@@ -753,48 +754,66 @@ function selectExpiryCandidate(i) {
   }
 
   if (c.label === 'Unlabelled date — verify') {
-    const confirmDate = confirm(
-      'This date has no expiry label. Have you verified it on the package?'
-    );
-    if (!confirmDate) return;
+    if (!confirm('Have you verified this date on the package?')) return;
   }
 
   const raw = String(c.date).trim();
   console.log('AI detected date:', raw);
-  let formatted = '';
 
-  // Already in YYYY-MM-DD format
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    formatted = raw;
-  }
+  let day, month, year;
+  let match;
 
-  // Indian format: DD/MM/YYYY, DD-MM-YYYY or DD.MM.YYYY
-  else {
-    const match = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  // YYYY-MM-DD
+  match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+
+  if (match) {
+    year = Number(match[1]);
+    month = Number(match[2]);
+    day = Number(match[3]);
+  } else {
+    // DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY
+    match = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
 
     if (match) {
-      const day = Number(match[1]);
-      const month = Number(match[2]);
-      const year = Number(match[3]);
-
-      if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
-        formatted = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-      }
+      day = Number(match[1]);
+      month = Number(match[2]);
+      year = Number(match[3]);
     }
   }
 
-  if (!formatted) {
-    toast('Could not safely convert this date. Please enter it manually.');
+  if (!day || !month || !year) {
+    toast('Date format not recognised: ' + raw);
     return;
   }
 
+  const check = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    toast('Invalid date detected. Please check the package.');
+    return;
+  }
+
+  const formatted =
+    `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
   const input = $('foodExpiry');
+
+  if (!input) {
+    toast('Expiry date field not found.');
+    return;
+  }
+
   input.value = formatted;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
 
-  toast('Expiry date selected successfully!');
+  toast('Expiry date filled successfully!');
 }
+
 
 // Add an image upload fallback for expiry labels.
 (function addExpiryUpload(){const target=$('expiryStatus');if(!target||$('expiryPhoto'))return;const wrap=document.createElement('div');wrap.className='upload-box';wrap.style.marginTop='10px';wrap.innerHTML='<label style="font-size:12px;font-weight:700">Or upload a close-up photo of the printed date</label><input id="expiryPhoto" type="file" accept="image/*" capture="environment"><button class="btn secondary small" type="button" style="margin-top:8px" onclick="readExpiryFile(document.getElementById(\'expiryPhoto\').files[0])">Read expiry label</button><div class="muted">AI/OCR may misread faded or damaged text. Always confirm manually.</div>';target.after(wrap)})();
